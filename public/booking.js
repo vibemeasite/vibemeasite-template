@@ -27,8 +27,10 @@
  * re-filters live as those fields change. The chosen
  * id is sent as staff_id with the request; once any staff is configured a
  * specialist is required — with nobody eligible the form says so and won't
- * submit, and the server refuses it as well. Availability is the
- * same shared calendar either way; picking a person never changes slots.
+ * submit, and the server refuses it as well. Specialists may have their
+ * own working hours: each availability slot then carries `staffIds` (who
+ * works at that time) and the picker only shows those people for the
+ * chosen time. Busy times are still the one shared calendar.
  */
 ( function () {
 	// See forms.js's own comment — Floating Widgets can independently decide
@@ -94,6 +96,7 @@
 			chooseStaffError: 'Please choose a specialist.',
 			noStaffAvailable: 'No specialist is currently available for this service. Please choose another service or contact us.',
 			staffNeedsField: 'Answer «{field}» above to see the available specialists.',
+			noStaffAtTime: 'No specialist for this service works at this time. Please pick another time.',
 			giftCardCode: 'Gift card code (optional)',
 			giftCardInvalid: 'We couldn\'t use that gift card code. Check it, or leave the field empty to book without it.',
 			giftCardAttached: 'Gift card ending {last4} will be applied at your visit.',
@@ -125,6 +128,7 @@
 			chooseStaffError: 'Будь ласка, оберіть спеціаліста.',
 			noStaffAvailable: 'Зараз немає доступного спеціаліста для цієї послуги. Оберіть іншу послугу або зв’яжіться з нами.',
 			staffNeedsField: 'Заповніть поле «{field}» вище, щоб побачити доступних спеціалістів.',
+			noStaffAtTime: 'У цей час немає спеціаліста для цієї послуги. Будь ласка, оберіть інший час.',
 			giftCardCode: 'Код подарункового сертифіката (необов\'язково)',
 			giftCardInvalid: 'Не вдалося застосувати цей код сертифіката. Перевірте його або залиште поле порожнім, щоб записатися без нього.',
 			giftCardAttached: 'Сертифікат із закінченням {last4} буде застосовано під час візиту.',
@@ -156,6 +160,7 @@
 			chooseStaffError: 'Veuillez choisir un spécialiste.',
 			noStaffAvailable: 'Aucun spécialiste n’est disponible pour ce service en ce moment. Veuillez choisir un autre service ou nous contacter.',
 			staffNeedsField: 'Remplissez le champ « {field} » ci-dessus pour voir les spécialistes disponibles.',
+			noStaffAtTime: 'Aucun spécialiste pour ce service ne travaille à cette heure. Veuillez choisir une autre heure.',
 			giftCardCode: 'Code de carte-cadeau (facultatif)',
 			giftCardInvalid: 'Ce code de carte-cadeau n\'a pas pu être utilisé. Vérifiez-le ou laissez le champ vide pour réserver sans lui.',
 			giftCardAttached: 'La carte-cadeau se terminant par {last4} sera appliquée lors de votre visite.',
@@ -187,6 +192,7 @@
 			chooseStaffError: 'Пожалуйста, выберите специалиста.',
 			noStaffAvailable: 'Сейчас нет доступного специалиста для этой услуги. Выберите другую услугу или свяжитесь с нами.',
 			staffNeedsField: 'Заполните поле «{field}» выше, чтобы увидеть доступных специалистов.',
+			noStaffAtTime: 'В это время нет специалиста для этой услуги. Пожалуйста, выберите другое время.',
 			giftCardCode: 'Код подарочного сертификата (необязательно)',
 			giftCardInvalid: 'Не удалось применить этот код сертификата. Проверьте его или оставьте поле пустым, чтобы записаться без него.',
 			giftCardAttached: 'Сертификат с окончанием {last4} будет применён во время визита.',
@@ -808,7 +814,13 @@
 	// rule matches the visitor's current answers (an unanswered field never
 	// matches) and covers the services — mirrors eligibleStaffFor in
 	// vibemeasite-mcp's lib/booking-service.ts, which re-checks server-side.
+	// Also narrowed to the people working at the chosen time, when the
+	// slot says who that is (staffIds — absent from older servers).
 	function eligibleStaff( state ) {
+		return staffWorkingAtSlot( state, eligibleStaffAnyTime( state ) );
+	}
+
+	function eligibleStaffAnyTime( state ) {
 		var values = state.readFieldValues();
 		return state.staff.filter( function ( p ) {
 			if ( ! p.rules || ! p.rules.length ) return coversServices( p.service_ids, state );
@@ -817,6 +829,26 @@
 				return coversServices( r.service_ids, state );
 			} );
 		} );
+	}
+
+	function staffWorkingAtSlot( state, people ) {
+		var ids = state.selectedSlot && state.selectedSlot.staffIds;
+		if ( ! ids ) return people;
+		return people.filter( function ( p ) {
+			return ids.indexOf( p.id ) !== -1;
+		} );
+	}
+
+	// The "nobody can take it" hint: a field still to answer, nobody working
+	// at the chosen time, or nobody for this service at all.
+	function noStaffMessage( state ) {
+		var values = state.readFieldValues();
+		var unanswered = staffRuleFields( state ).filter( function ( name ) {
+			return ! values[ name ];
+		} )[ 0 ];
+		if ( unanswered ) return T.staffNeedsField.replace( '{field}', fieldLabel( state, unanswered ) );
+		if ( eligibleStaffAnyTime( state ).length ) return T.noStaffAtTime;
+		return T.noStaffAvailable;
 	}
 
 	// Custom field names any rule depends on — the picker re-filters when
@@ -874,10 +906,6 @@
 		if ( 1 === eligible.length ) state.selectedStaffId = eligible[ 0 ].id;
 
 		if ( 0 === eligible.length ) {
-			var values = state.readFieldValues();
-			var unanswered = staffRuleFields( state ).filter( function ( name ) {
-				return ! values[ name ];
-			} )[ 0 ];
 			// With staff configured but nobody eligible for these services and
 			// answers, the booking can't go through — say so up front (the
 			// submit handler and the server both refuse it too).
@@ -886,7 +914,7 @@
 				injectStaffBaseStyles();
 				container.removeAttribute( 'role' );
 				container.appendChild( el( 'p', 'vms-booking-widget__staff-heading', T.chooseStaff ) );
-				container.appendChild( el( 'p', 'vms-booking-widget__staff-hint', unanswered ? T.staffNeedsField.replace( '{field}', fieldLabel( state, unanswered ) ) : T.noStaffAvailable ) );
+				container.appendChild( el( 'p', 'vms-booking-widget__staff-hint', noStaffMessage( state ) ) );
 			}
 			return;
 		}
@@ -1424,9 +1452,7 @@
 
 			if ( state.staff.length && ! state.selectedStaffId ) {
 				track( state, 'booking_error', { error_type: 'validation', step: 'request' } );
-				showFormError( form, eligibleStaff( state ).length || staffRuleFields( state ).some( function ( name ) {
-					return ! state.readFieldValues()[ name ];
-				} ) ? T.chooseStaffError : T.noStaffAvailable );
+				showFormError( form, eligibleStaff( state ).length ? T.chooseStaffError : noStaffMessage( state ) );
 				if ( state.staffContainer && state.staffContainer.scrollIntoView ) {
 					state.staffContainer.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 				}
