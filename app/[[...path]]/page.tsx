@@ -9,6 +9,9 @@ import { BlogIndexPosts } from "../../components/BlogIndexPosts";
 import { BlogArchive } from "../../components/BlogArchive";
 import { BlogPostChrome } from "../../components/BlogPostChrome";
 import { TripPage } from "../../components/TripPage";
+import { SearchPage } from "../../components/SiteSearch";
+import { getSearchConfig } from "../../lib/search-query";
+import { searchStrings } from "../../lib/search-i18n";
 import type { PostMeta } from "../../lib/blog-render";
 
 // Path-prefix i18n (template v15) — one optional-catch-all route now serves
@@ -63,11 +66,27 @@ function matchBlogArchive(slugSegs: string[]): { kind: "tag" | "category"; value
   return null;
 }
 
+// Site search (v67) — "/search" (and "/{locale}/search") is a virtual page,
+// like the blog archives above, served only while search is enabled; with
+// search off the path falls through to the normal page lookup (a real page
+// slugged "search", or 404).
+function isSearchPath(slugSegs: string[]): boolean {
+  return slugSegs.length === 1 && slugSegs[0] === "search";
+}
+
 export async function generateMetadata({ params }: RouteCtx): Promise<Metadata> {
   const { path } = await params;
   const { slug, slugSegs, urlPath } = await resolve(path ?? []);
   const archive = matchBlogArchive(slugSegs);
   if (archive) return blogArchiveMetadata(archive.kind, archive.value, urlPath);
+  if (isSearchPath(slugSegs)) {
+    const cfg = await getSearchConfig();
+    if (cfg?.enabled) {
+      const { settings, availableLocales } = await resolve(path ?? []);
+      const locale = await getCurrentLocale(settings.defaultLocale, availableLocales);
+      return { title: searchStrings(locale, cfg.labels).pageTitle, robots: { index: false, follow: true } };
+    }
+  }
   return pageMetadata(slug, urlPath);
 }
 
@@ -107,6 +126,11 @@ export default async function SiteRoute({ params, searchParams }: RouteCtx) {
   const archive = matchBlogArchive(slugSegs);
   if (archive) {
     return <BlogArchive kind={archive.kind} value={archive.value} searchParams={sp} />;
+  }
+
+  if (isSearchPath(slugSegs) && (await getSearchConfig())?.enabled) {
+    const searchLocale = await getCurrentLocale(defaultLocale, availableLocales);
+    return <SearchPage searchParams={sp} locale={searchLocale} defaultLocale={defaultLocale} />;
   }
 
   const result = await getPageBySlug(slug);

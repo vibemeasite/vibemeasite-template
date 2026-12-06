@@ -88,6 +88,9 @@ interface MobileNavProps {
   // .nav-cta (+ .nav-cta--button by default) so header_css / the theme
   // can style it as a real button.
   headerCta: { label: string; url: string; style: "button" | "link" } | null;
+  // Site search (v67, Pro) — header search icon, a plain link to /search
+  // (already locale-prefixed). null = search off or icon disabled.
+  search?: { href: string; label: string } | null;
   // Phase 24 (Cellpy platform) — Multi-language Blocks. `locale` is the
   // currently-resolved language; `availableLocales` is
   // site_settings.available_locales. Path-prefix i18n (template v15) — the
@@ -135,7 +138,7 @@ function FlagIcon({ code }: { code: string }) {
 // Desktop layout is unaffected: .nav-links-top/.nav-links-side/.nav-extras
 // are only ever hidden by the "is-open" gate inside a max-width media query.
 export function MobileNav({
-  isSideNav, isOnePage, menu, submenuMobileStyle, phone, email, customLinks, headerCta, locale, defaultLocale, currentPath, availableLocales,
+  isSideNav, isOnePage, menu, submenuMobileStyle, phone, email, customLinks, headerCta, search, locale, defaultLocale, currentPath, availableLocales,
   langSwitcherStyle, langSwitcherFlags, langSwitcherLabels,
 }: MobileNavProps) {
   const [open, setOpen] = useState(false);
@@ -217,7 +220,7 @@ export function MobileNav({
   }, [openIds]);
 
   const showLangSwitcher = availableLocales.length > 1;
-  const hasExtras = Boolean(phone || email || customLinks.length > 0 || headerCta || showLangSwitcher);
+  const hasExtras = Boolean(search || phone || email || customLinks.length > 0 || headerCta || showLangSwitcher);
 
   return (
     <>
@@ -251,6 +254,15 @@ export function MobileNav({
         </nav>
         {hasExtras && (
           <div className="nav-extras">
+            {search && (
+              <a className="nav-search" href={search.href} aria-label={search.label} title={search.label}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <path d="M20 20l-3.6-3.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <span className="nav-search-label">{search.label}</span>
+              </a>
+            )}
             {phone && <a href={`tel:${phone}`}>{phone}</a>}
             {email && <a href={`mailto:${email}`}>{email}</a>}
             {customLinks.map((link, i) => (

@@ -10,6 +10,8 @@ import { MobileNav } from "../components/MobileNav";
 import { FloatingWidgets } from "../components/FloatingWidgets";
 import { Breadcrumbs, type BreadcrumbItem } from "../components/Breadcrumbs";
 import { SideMenu, type SideMenuLink } from "../components/SideMenu";
+import { headerSearchLink } from "../components/SiteSearch";
+import { getSearchConfig } from "../lib/search-query";
 import "./globals.css";
 
 // Dynamic (not a static `export const metadata`) so it can read the site's
@@ -105,6 +107,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const isSideNav = settings.navPosition === "side";
   const isOnePage = settings.layoutMode === "one-page";
   const langSwitcherStyle = (settings.langSwitcherStyle as "buttons" | "select" | null) ?? "buttons";
+  // Site search (v67, Pro) — header icon when search is on and the owner
+  // hasn't turned the icon off. null for every site without search tables.
+  const searchLink = headerSearchLink(await getSearchConfig(), locale, settings.defaultLocale);
   const langSwitcherLabels = (settings.langSwitcherLabels as "code" | "native" | "native_english" | null) ?? "code";
   const customLinks = ((settings.customLinks as CustomLink[] | null) ?? []).map((link) => ({
     ...link,
@@ -392,6 +397,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               langSwitcherStyle={langSwitcherStyle}
               langSwitcherFlags={settings.langSwitcherFlags ?? false}
               langSwitcherLabels={langSwitcherLabels}
+              search={searchLink}
             />
           </div>
           <Breadcrumbs enabled={Boolean(settings.breadcrumbsEnabled)} style={(settings.breadcrumbsStyle as "chevron" | "slash" | null) ?? "chevron"} items={breadcrumbItems} />

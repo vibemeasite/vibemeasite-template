@@ -3,6 +3,7 @@ import type { CellpyBlockContent } from "../lib/cellpy-block";
 import type { SearchParamsRecord } from "../lib/entries-query";
 import { EntityList } from "./EntityList";
 import { TripCalendar } from "./TripCalendar";
+import { SiteSearchBox } from "./SiteSearch";
 
 interface CellpyBlockProps {
   containerSlug: string;
@@ -23,9 +24,17 @@ interface CellpyBlockProps {
 // authored empty (a mount point), so `>\s*</div>` / a self-closed `/>` both
 // count. BSA Phase 27 — the same splitter also swaps
 // <div data-trip-calendar …></div> for the server-rendered <TripCalendar>
-// (vibemeasite-mcp's add_trip_calendar).
+// (vibemeasite-mcp's add_trip_calendar). Site search (v67) — and
+// <div data-site-search="" [data-placeholder="…"]></div> for the search box
+// (vibemeasite-mcp's add_search_box).
 const ENTITY_MARKER_RE =
-  /<div\b(?=[^>]*\bdata-(?:entity|trip-calendar)=)[^>]*>\s*<\/div>|<div\b(?=[^>]*\bdata-(?:entity|trip-calendar)=)[^>]*\/>/gi;
+  /<div\b(?=[^>]*\bdata-(?:entity|trip-calendar|site-search)=)[^>]*>\s*<\/div>|<div\b(?=[^>]*\bdata-(?:entity|trip-calendar|site-search)=)[^>]*\/>/gi;
+
+// Attribute values come from block HTML (entity-escaped); React re-escapes
+// on render, so decode the few entities an author would use.
+function decodeAttr(v: string): string {
+  return v.replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
 
 function attr(tag: string, name: string): string | undefined {
   const m = new RegExp(`\\b${name}="([^"]*)"`, "i").exec(tag);
@@ -75,7 +84,8 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
     | { kind: "html"; html: string }
     | { kind: "entity"; slug: string; pageSize?: number; sort?: string }
     | { kind: "dup"; slug: string }
-    | { kind: "trip-calendar"; view: "month" | "list"; months: number };
+    | { kind: "trip-calendar"; view: "month" | "list"; months: number }
+    | { kind: "search-box"; placeholder?: string };
   const parts: Part[] = [];
   const seen = new Set<string>();
   let last = 0;
@@ -83,6 +93,12 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
   while ((m = ENTITY_MARKER_RE.exec(content.html)) !== null) {
     parts.push({ kind: "html", html: content.html.slice(last, m.index) });
     const tag = m[0];
+    if (attr(tag, "data-site-search") !== undefined) {
+      const ph = attr(tag, "data-placeholder");
+      parts.push({ kind: "search-box", placeholder: ph ? decodeAttr(ph).slice(0, 80) : undefined });
+      last = m.index + tag.length;
+      continue;
+    }
     if (attr(tag, "data-trip-calendar") !== undefined) {
       const months = Number(attr(tag, "data-months"));
       parts.push({
@@ -133,6 +149,11 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
                 locale={locale ?? defaultLocale ?? "en"}
                 defaultLocale={defaultLocale ?? "en"}
               />
+            );
+          }
+          if (p.kind === "search-box") {
+            return (
+              <SiteSearchBox key={i} locale={locale ?? defaultLocale ?? "en"} defaultLocale={defaultLocale ?? "en"} placeholder={p.placeholder} />
             );
           }
           if (p.kind === "dup") {
