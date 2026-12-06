@@ -3,7 +3,7 @@ import type { CellpyBlockContent } from "../lib/cellpy-block";
 import type { SearchParamsRecord } from "../lib/entries-query";
 import { EntityList } from "./EntityList";
 import { TripCalendar } from "./TripCalendar";
-import { SiteSearchBox } from "./SiteSearch";
+import { searchBoxHtml } from "./SiteSearch";
 
 interface CellpyBlockProps {
   containerSlug: string;
@@ -24,11 +24,16 @@ interface CellpyBlockProps {
 // authored empty (a mount point), so `>\s*</div>` / a self-closed `/>` both
 // count. BSA Phase 27 — the same splitter also swaps
 // <div data-trip-calendar …></div> for the server-rendered <TripCalendar>
-// (vibemeasite-mcp's add_trip_calendar). Site search (v67) — and
-// <div data-site-search="" [data-placeholder="…"]></div> for the search box
-// (vibemeasite-mcp's add_search_box).
+// (vibemeasite-mcp's add_trip_calendar).
 const ENTITY_MARKER_RE =
-  /<div\b(?=[^>]*\bdata-(?:entity|trip-calendar|site-search)=)[^>]*>\s*<\/div>|<div\b(?=[^>]*\bdata-(?:entity|trip-calendar|site-search)=)[^>]*\/>/gi;
+  /<div\b(?=[^>]*\bdata-(?:entity|trip-calendar)=)[^>]*>\s*<\/div>|<div\b(?=[^>]*\bdata-(?:entity|trip-calendar)=)[^>]*\/>/gi;
+
+// Site search (v67) — <div data-site-search="" [data-placeholder="…"]></div>
+// (vibemeasite-mcp's add_search_box, or placed by hand inside a designed
+// section). Replaced in the HTML string itself (v68), NOT split around like
+// the markers above, so it works at any nesting depth.
+const SEARCH_MARKER_RE =
+  /<div\b(?=[^>]*\bdata-site-search=)[^>]*>\s*<\/div>|<div\b(?=[^>]*\bdata-site-search=)[^>]*\/>/gi;
 
 // Attribute values come from block HTML (entity-escaped); React re-escapes
 // on render, so decode the few entities an author would use.
@@ -55,6 +60,19 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
   // generation end-to-end, wp-cellpy accepts arbitrary user-typed slugs).
   const wrapper = `cellpy-block-${containerSlug}`;
   const scopedCss = scopeCss(content.css, wrapper);
+
+  SEARCH_MARKER_RE.lastIndex = 0;
+  if (SEARCH_MARKER_RE.test(content.html)) {
+    const lc = locale ?? defaultLocale ?? "en";
+    const dl = defaultLocale ?? "en";
+    const boxes = new Map<string, string>();
+    for (const tag of content.html.match(SEARCH_MARKER_RE) ?? []) {
+      if (boxes.has(tag)) continue;
+      const ph = attr(tag, "data-placeholder");
+      boxes.set(tag, await searchBoxHtml(lc, dl, ph ? decodeAttr(ph).slice(0, 80) : undefined));
+    }
+    content = { ...content, html: content.html.replace(SEARCH_MARKER_RE, (tag) => boxes.get(tag) ?? "") };
+  }
 
   const formAttrs = content.formConfig
     ? {
@@ -84,8 +102,7 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
     | { kind: "html"; html: string }
     | { kind: "entity"; slug: string; pageSize?: number; sort?: string }
     | { kind: "dup"; slug: string }
-    | { kind: "trip-calendar"; view: "month" | "list"; months: number }
-    | { kind: "search-box"; placeholder?: string };
+    | { kind: "trip-calendar"; view: "month" | "list"; months: number };
   const parts: Part[] = [];
   const seen = new Set<string>();
   let last = 0;
@@ -93,12 +110,6 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
   while ((m = ENTITY_MARKER_RE.exec(content.html)) !== null) {
     parts.push({ kind: "html", html: content.html.slice(last, m.index) });
     const tag = m[0];
-    if (attr(tag, "data-site-search") !== undefined) {
-      const ph = attr(tag, "data-placeholder");
-      parts.push({ kind: "search-box", placeholder: ph ? decodeAttr(ph).slice(0, 80) : undefined });
-      last = m.index + tag.length;
-      continue;
-    }
     if (attr(tag, "data-trip-calendar") !== undefined) {
       const months = Number(attr(tag, "data-months"));
       parts.push({
@@ -149,11 +160,6 @@ export async function CellpyBlock({ containerSlug, content, searchParams, locale
                 locale={locale ?? defaultLocale ?? "en"}
                 defaultLocale={defaultLocale ?? "en"}
               />
-            );
-          }
-          if (p.kind === "search-box") {
-            return (
-              <SiteSearchBox key={i} locale={locale ?? defaultLocale ?? "en"} defaultLocale={defaultLocale ?? "en"} placeholder={p.placeholder} />
             );
           }
           if (p.kind === "dup") {

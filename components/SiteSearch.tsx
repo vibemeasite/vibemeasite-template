@@ -127,6 +127,29 @@ export async function SiteSearchBox({ locale, defaultLocale, placeholder }: { lo
   );
 }
 
+// The same box as an HTML string, for CellpyBlock to splice in place of a
+// marker. Used instead of splitting the block around the marker because a
+// designer may nest the marker deep inside the block (e.g. under a heading
+// in a <section><div>), and splitting there would cut the surrounding
+// elements in half. The box is a plain GET form, so a static string loses
+// nothing. Empty string while search is off.
+const escHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export async function searchBoxHtml(locale: string, defaultLocale: string, placeholder?: string): Promise<string> {
+  const cfg = await getSearchConfig();
+  if (!cfg?.enabled) return "";
+  const s = searchStrings(locale, cfg.labels);
+  const action = `${locale === defaultLocale ? "" : `/${locale}`}/search`;
+  const ph = placeholder && locale === defaultLocale ? placeholder : s.placeholder;
+  return (
+    `<div class="vms-search-box"><form class="vms-search-form" role="search" method="get" action="${escHtml(action)}">` +
+    `<input class="vms-search-input" type="search" name="q" placeholder="${escHtml(ph)}" aria-label="${escHtml(s.search)}" maxlength="100" autocomplete="off">` +
+    `<button class="vms-search-submit" type="submit"><svg class="vms-search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">` +
+    `<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M20 20l-3.6-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>` +
+    `<span>${escHtml(s.search)}</span></button></form></div>`
+  );
+}
+
 // Header search icon (layout → MobileNav). Plain link to /search; the page
 // focuses its input. No JS.
 export function headerSearchLink(cfg: { enabled: boolean; headerIcon: boolean; labels: Record<string, Record<string, string>> } | null, locale: string, defaultLocale: string): { href: string; label: string } | null {
