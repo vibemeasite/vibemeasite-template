@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cookies, headers } from "next/headers";
 import { getMenu, getSiteSettings, getSideMenuItems, getEntityByMountPage, getEntityMountPageBySlug, type MenuNode } from "../lib/queries";
 import { getContainerContent } from "../lib/cellpy-block";
+import { findDisallowedCssImport, joinCssWithImportsFirst } from "../lib/css-imports";
 import { getCurrentLocale, resolveTranslation, isRtlLocale } from "../lib/locale";
 import { CellpyBlock } from "../components/CellpyBlock";
 import { StagingBanner } from "../components/StagingBanner";
@@ -78,10 +79,13 @@ function sanitizeColors(colors: unknown): Record<string, string> {
 // dangerouslySetInnerHTML), so React itself HTML-escapes it — no separate
 // "</style>" breakout check is needed the way it would be with raw string
 // concatenation outside JSX.
-const CSS_FORBIDDEN_RE = /@import|javascript:|expression\s*\(/i;
+// v70: @import is allowed only for Google Fonts (lib/css-imports.ts — the
+// same rule vibemeasite-mcp enforces on save); any other @import still drops
+// the whole stylesheet, as before.
+const CSS_FORBIDDEN_RE = /javascript:|expression\s*\(/i;
 
 function sanitizeHeaderCss(css: unknown): string {
-  if (typeof css !== "string" || CSS_FORBIDDEN_RE.test(css)) return "";
+  if (typeof css !== "string" || CSS_FORBIDDEN_RE.test(css) || findDisallowedCssImport(css) !== null) return "";
   return css;
 }
 
@@ -145,7 +149,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // site-wide (a gradient/textured page background the flat
   // --color-background token can't express).
   const bodyCss = sanitizeHeaderCss(settings.bodyCss);
-  const headStyle = [colorVars ? `:root { ${colorVars} }` : "", headerCss, bodyCss].filter(Boolean).join("\n");
+  // v70 — Google Fonts @imports from header/body CSS must come first to work.
+  const headStyle = joinCssWithImportsFirst([colorVars ? `:root { ${colorVars} }` : "", headerCss, bodyCss]);
 
   // Tier 2 — logo link target (default "/") and the single header CTA.
   const rawLogoHref = typeof settings.logoHref === "string" && isSafeHref(settings.logoHref) ? settings.logoHref : "/";

@@ -1,3 +1,7 @@
+import { splitImports } from "./css-imports";
+
+const NL = String.fromCharCode(10);
+
 // Direct TypeScript port of wp-cellpy's Cellpy_Css_Scope
 // (wp-cellpy/plugin/cellpy-blocks/includes/class-cellpy-css-scope.php) —
 // same regex/brace-depth rewrite, not a full CSS parser, matching the
@@ -6,7 +10,13 @@
 // without requiring JS — see ADR-wordpress-plugin-backend-rendering.md for
 // why this repo renders server-side instead of using runtime.js.
 
-export function scopeCss(css: string, wrapper: string): string {
+export function scopeCss(rawCss: string, wrapper: string): string {
+  // v70 — @import statements (Google Fonts only, enforced at publish) are
+  // pulled out first and put back at the top: left in place, a top-level
+  // statement ending in ";" was glued onto the next rule's selector, which
+  // then went out UNSCOPED (leaking onto the whole page), and a browser
+  // ignores an @import that isn't first anyway.
+  const { imports, rest: css } = splitImports(rawCss);
   let depth = 0;
   let buffer = "";
   let output = "";
@@ -61,10 +71,19 @@ export function scopeCss(css: string, wrapper: string): string {
       continue;
     }
 
+    // Any other top-level statement at-rule (@charset, @layer a, b;,
+    // @namespace …) ends at ";" — emit it as-is so it never becomes part of
+    // the next rule's selector.
+    if (ch === ";" && depth === 0 && buffer.trim().startsWith("@")) {
+      output += buffer.trim() + ";";
+      buffer = "";
+      continue;
+    }
+
     buffer += ch;
   }
 
-  return output;
+  return imports.length ? imports.join(NL) + NL + output : output;
 }
 
 function scopeSelectorList(selectors: string, wrapper: string): string {

@@ -104,15 +104,25 @@ describe("buildEntriesWhere", () => {
   });
 
   it("escapes LIKE metacharacters in q and binds the whole pattern", () => {
+    // v69: q is normalised like search_text first — "%" and "\" become
+    // spaces; "_" survives (search_text keeps it) and is still escaped.
     const { sql, params } = render(buildEntriesWhere(entity, "50%_\\x", {}));
-    expect(params).toEqual(["people", "published", "%50\\%\\_\\\\x%"]);
+    expect(params).toEqual(["people", "published", "%50 \\_ x%"]);
+    expect(render(buildEntriesWhere(entity, "snake_case", {})).params[2]).toBe("%snake\\_case%");
     expect(sql).toMatch(/ILIKE/i);
     expect(sql).toContain("ESCAPE");
   });
 
+  it("normalises punctuation the way search_text is stored (v69)", () => {
+    const { params } = render(buildEntriesWhere(entity, "The Mets: New York Baseball, Class Struggle, and the People's Team", {}));
+    expect(params[2]).toBe("%the mets new york baseball class struggle and the people s team%");
+    // Only non-Latin text normalises to nothing — keep the raw form (matches nothing, not everything).
+    expect(render(buildEntriesWhere(entity, "музей", {})).params[2]).toBe("%музей%");
+  });
+
   it("a SQL-injection-shaped q is a single bound value, not structure", () => {
     const { sql, params } = render(buildEntriesWhere(entity, "a' OR 1=1--", {}));
-    expect(params[2]).toBe("%a' or 1=1--%");
+    expect(params[2]).toBe("%a or 1 1--%");
     expect(sql.toLowerCase()).not.toContain(" or 1=1");
     expect(params).toHaveLength(3);
   });
