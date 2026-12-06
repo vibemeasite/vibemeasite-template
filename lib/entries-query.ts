@@ -106,7 +106,15 @@ export function buildEntriesWhere(
   if (q) {
     // Escape LIKE metacharacters so a literal % / _ / \ in the query isn't
     // a wildcard; ESCAPE '\' names the escape char explicitly.
-    const esc = q.toLowerCase().replace(/[\\%_]/g, (s) => "\\" + s);
+    // search_text is stored lowercased with everything outside
+    // [a-z0-9 @._-] turned into single spaces (vibemeasite-mcp
+    // computeSearchText), so normalise the query the same way (v69) — else
+    // "The Mets: New York…" or "People's" never matches. A query that
+    // normalises to nothing (e.g. only Cyrillic, which search_text drops)
+    // keeps its raw form, i.e. still matches nothing rather than everything.
+    const lower = q.toLowerCase();
+    const norm = lower.replace(/[^a-z0-9 @._-]+/g, " ").replace(/\s+/g, " ").trim();
+    const esc = (norm || lower).replace(/[\\%_]/g, (s) => "\\" + s);
     clauses.push(sql`${entries.searchText} ILIKE ${"%" + esc + "%"} ESCAPE '\\'`);
   }
 
