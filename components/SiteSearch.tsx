@@ -117,9 +117,12 @@ export async function SiteSearchBox({ locale, defaultLocale, placeholder }: { lo
   if (!cfg?.enabled) return null;
   const s = searchStrings(locale, cfg.labels);
   const prefix = locale === defaultLocale ? "" : `/${locale}`;
+  // The owner's custom placeholder is written in the default language; other
+  // languages keep the built-in (translated) one.
+  const ph = placeholder && locale === defaultLocale ? placeholder : null;
   return (
     <div className="vms-search-box">
-      <SearchForm action={`${prefix}/search`} q="" s={placeholder ? { ...s, placeholder } : s} />
+      <SearchForm action={`${prefix}/search`} q="" s={ph ? { ...s, placeholder: ph } : s} />
     </div>
   );
 }
