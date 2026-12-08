@@ -88,8 +88,9 @@ export async function TripCalendar({ view: markerView, months, searchParams, loc
 
   const card = (i: Item) => {
     const cover = safeImageUrl(i.trip.coverImage);
-    const book = i.status === "upcoming" ? safeLinkUrl(i.trip.bookUrl) : null;
-    const bookHref = book && book.startsWith("/") && !book.startsWith("//") ? `${prefix}${book}` : book;
+    // v71: a priced trip books through its own page's form (#book opens it).
+    const book = i.status !== "upcoming" ? null : i.trip.price ? `${i.href}#book` : safeLinkUrl(i.trip.bookUrl);
+    const bookHref = book && !i.trip.price && book.startsWith("/") && !book.startsWith("//") ? `${prefix}${book}` : book;
     const summary = resolveText(i.trip.text, locale, defaultLocale)?.summary;
     return (
       <li key={i.trip.slug} className={`vms-cal-card is-${i.status}`}>

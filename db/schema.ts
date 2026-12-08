@@ -387,6 +387,14 @@ export const trips = pgTable("trips", {
   // v58 (BSA Q9) — after end_at: "public" shows every stop to every visitor,
   // "participants" keeps them for participants only.
   postTripVisibility: text("post_trip_visibility").notNull().default("public"),
+  // v71 (BSA Area 7, US-VMAS-TRAVEL-17) — built-in paid booking. price_cents
+  // set = Book opens the kit's booking form + checkout; bookings and seats
+  // live in the control plane (trip_bookings).
+  priceCents: integer("price_cents"),
+  currency: text("currency"),
+  priceBasis: text("price_basis").notNull().default("per_person"),
+  depositCents: integer("deposit_cents"),
+  seatsTotal: integer("seats_total"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

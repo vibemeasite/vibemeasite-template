@@ -1877,3 +1877,72 @@ html.vms-stop-panel-open { overflow: hidden; }
 @media (max-width: 600px) {
   :where(.vms-search-submit span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
+
+/* ─── Paid trip booking (BSA Phase 27 Area 7, template v71) ──────────────────
+   Book box in the trip hero, the booking form (public/trip-book.js) and the
+   /trip-booked page. Same zero-specificity :where() convention as above. */
+:where(.vms-trip__bookbox) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 10px; }
+:where(.vms-trip__price) { margin: 0; font-size: 1.05rem; }
+:where(.vms-trip__price strong) { font-size: 1.35rem; }
+:where(.vms-trip__bookbox .vms-trip__book) { margin-top: 0; cursor: pointer; }
+:where(.vms-trip__soldout) {
+  display: inline-block; padding: 10px 22px; border-radius: 999px; font-weight: 800;
+  border: 2px solid currentColor; opacity: 0.75;
+}
+:where(.vms-tripbook) { max-width: 720px; margin: 0 auto; padding: 32px 16px 8px; scroll-margin-top: 90px; }
+:where(.vms-tripbook__form) {
+  display: grid; gap: 14px; padding: 26px; border: 1px solid var(--vms-trip-line); border-radius: var(--vms-trip-radius);
+  background: var(--vms-trip-paper); color: var(--vms-trip-ink); box-shadow: 0 10px 30px color-mix(in srgb, var(--vms-trip-ink) 10%, transparent);
+}
+:where(.vms-tripbook__title) { margin: 0; font-size: 1.5rem; }
+:where(.vms-tripbook__priceline) { margin: 0; font-weight: 700; }
+:where(.vms-tripbook__note, .vms-tripbook__secure) { margin: 0; color: var(--vms-trip-muted); font-size: 0.92rem; }
+:where(.vms-tripbook__field) { display: grid; gap: 6px; }
+:where(.vms-tripbook__label) { font-weight: 700; font-size: 0.95rem; }
+:where(.vms-tripbook__hint) { color: var(--vms-trip-muted); font-size: 0.86rem; line-height: 1.4; }
+:where(.vms-tripbook__input) {
+  width: 100%; box-sizing: border-box; padding: 11px 13px; font: inherit; border: 1px solid var(--vms-trip-line); border-radius: 10px;
+  background: var(--vms-trip-paper); color: var(--vms-trip-ink);
+}
+:where(.vms-tripbook__count) { max-width: 120px; }
+:where(.vms-tripbook__others) { display: grid; gap: 12px; }
+:where(.vms-tripbook__other) { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px dashed var(--vms-trip-line); border-radius: 12px; background: var(--vms-trip-tint); }
+:where(.vms-tripbook__legend) { padding: 0 6px; font-weight: 800; }
+:where(.vms-tripbook__summary) { padding-top: 8px; border-top: 1px solid var(--vms-trip-line); }
+:where(.vms-tripbook__total) { display: flex; justify-content: space-between; margin: 4px 0; font-size: 1.1rem; }
+:where(.vms-tripbook__error) { margin: 0; color: #b3261e; font-weight: 600; }
+:where(.vms-tripbook__actions) { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vms-tripbook__pay {
+  padding: 13px 24px; border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800;
+  background: var(--vms-trip-accent); color: var(--vms-trip-paper);
+}
+.vms-tripbook__pay:disabled { opacity: 0.65; cursor: progress; }
+.vms-tripbook__cancel { padding: 8px; border: 0; background: none; cursor: pointer; font: inherit; color: var(--vms-trip-muted); text-decoration: underline; }
+@media (max-width: 560px) { :where(.vms-tripbook__form) { padding: 18px; } }
+
+:where(.vms-tripbooked) { display: flex; justify-content: center; padding: 56px 16px 72px; }
+:where(.vms-tripbooked__card) {
+  width: 100%; max-width: 560px; padding: 34px 30px; text-align: center; border: 1px solid var(--vms-trip-line);
+  border-radius: var(--vms-trip-radius); background: var(--vms-trip-paper); color: var(--vms-trip-ink);
+}
+:where(.vms-tripbooked__icon) {
+  width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 2rem; font-weight: 900; background: var(--vms-trip-accent); color: var(--vms-trip-paper);
+}
+:where(.vms-tripbooked__spinner) {
+  width: 44px; height: 44px; margin: 0 auto 14px; border-radius: 50%;
+  border: 4px solid var(--vms-trip-line); border-top-color: var(--vms-trip-accent); animation: vms-spin 0.9s linear infinite;
+}
+@keyframes vms-spin { to { transform: rotate(360deg); } }
+:where(.vms-tripbooked__title) { margin: 0 0 10px; font-size: 1.7rem; }
+:where(.vms-tripbooked__lead) { margin: 0 0 18px; line-height: 1.55; word-break: break-word; }
+:where(.vms-tripbooked__facts) { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 20px; }
+:where(.vms-tripbooked__facts dt) { font-size: 0.85rem; color: var(--vms-trip-muted); }
+:where(.vms-tripbooked__facts dd) { margin: 2px 0 0; font-weight: 800; font-size: 1.15rem; }
+:where(.vms-tripbooked__h2) { margin: 8px 0 8px; font-size: 1.1rem; }
+:where(.vms-tripbooked__steps) { text-align: left; margin: 0 auto 22px; max-width: 420px; line-height: 1.55; word-break: break-word; }
+.vms-tripbooked__cta {
+  display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 800; text-decoration: none;
+  background: var(--vms-trip-accent); color: var(--vms-trip-paper);
+}
+:where(.vms-tripbooked__fine) { margin: 16px 0 0; color: var(--vms-trip-muted); font-size: 0.88rem; }

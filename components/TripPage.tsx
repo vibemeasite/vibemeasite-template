@@ -10,6 +10,7 @@ import { getTripViewer, timeRevealedUpTo } from "../lib/trip-session";
 import { TripRouteMap } from "./TripRouteMap";
 import { langLabel } from "../lib/lang-names";
 import { tripAudioSrc } from "../lib/trip-offline";
+import { tripBookStrings } from "../lib/trip-book-i18n";
 
 // BSA Phase 27 — chrome for a "trips/{slug}" page (pages.seo_meta.trip, set by
 // vibemeasite-mcp's create_trip), then the page's own Cellpy sections
@@ -84,7 +85,18 @@ export async function TripPage({ pageSlug, locale, defaultLocale, children }: Pr
 
   const text = resolveText(trip.text, locale, defaultLocale);
   const cover = safeImageUrl(trip.coverImage);
-  const book = status === "upcoming" ? safeLinkUrl(trip.bookUrl) : null; // no booking once a trip is under way
+  // v71 (US-VMAS-TRAVEL-17): a priced trip books through the kit's own form +
+  // checkout; paying registers the booking email as a participant.
+  const price = status === "upcoming" && publicId ? trip.price : null;
+  const book = status === "upcoming" && !price ? safeLinkUrl(trip.bookUrl) : null; // no booking once a trip is under way
+  const money = (cents: number, currency: string) => {
+    try {
+      return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
+    } catch {
+      return `${(cents / 100).toFixed(2)} ${currency}`;
+    }
+  };
+  const bt = price ? tripBookStrings(locale) : null;
   const stops = trip.stops.map((s) => {
     const pt = resolveText(s.place.text, locale, defaultLocale);
     return {
@@ -147,8 +159,34 @@ export async function TripPage({ pageSlug, locale, defaultLocale, children }: Pr
             {book && mode !== "participant" && (
               <a className="vms-trip__book" href={localizeHref(book, locale, defaultLocale)}>{t.book}</a>
             )}
+            {price && bt && (
+              <div className="vms-trip__bookbox">
+                <p className="vms-trip__price">
+                  <strong>{money(price.priceCents, price.currency)}</strong>{" "}
+                  {price.priceBasis === "per_booking" ? bt.perBooking : bt.perPerson}
+                  <span className="vms-trip__seats" data-trip-seats hidden />
+                </p>
+                <a className="vms-trip__book" href="#book" data-trip-book>{t.book}</a>
+              </div>
+            )}
           </div>
         </header>
+
+        {price && bt && (
+          <section
+            id="book"
+            className="vms-tripbook"
+            hidden
+            data-pid={publicId!}
+            data-trip={trip.slug}
+            data-lang={locale}
+            data-price={JSON.stringify(price)}
+            data-i18n={JSON.stringify(bt)}
+          >
+            {/* Filled by trip-book.js (opaque to React, see .vms-start below). */}
+            <div className="vms-tripbook__inner" dangerouslySetInnerHTML={{ __html: "" }} />
+          </section>
+        )}
 
         {showStart && (
           <section className="vms-trip__start" data-pid={publicId!} data-trip={trip.slug}>
@@ -378,6 +416,7 @@ export async function TripPage({ pageSlug, locale, defaultLocale, children }: Pr
         <div className="vms-trip__sections">{children}</div>
       </div>
       <script src="/trip.js" defer data-close-label={t.close} />
+      {price && <script src="/trip-book.js" defer />}
       {mode === "participant" && <script src="/trip-offline.js" defer />}
       {mode === "participant" && <script src="/trip-geo.js" defer />}
       {showWall && <script src="/trip-wall.js" defer />}

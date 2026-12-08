@@ -26,6 +26,27 @@ export interface CalendarTrip {
   bookUrl: string | null;
   cancelledAt: string | null;
   text: Record<string, TripText>;
+  // v71 — built-in paid booking (null = none).
+  price: TripPrice | null;
+}
+
+export interface TripPrice {
+  priceCents: number;
+  currency: string;
+  priceBasis: "per_person" | "per_booking";
+  depositCents: number | null;
+  seatsTotal: number | null;
+}
+
+function priceOf(r: { priceCents: number | null; currency: string | null; priceBasis: string; depositCents: number | null; seatsTotal: number | null }): TripPrice | null {
+  if (!r.priceCents || r.priceCents <= 0) return null;
+  return {
+    priceCents: r.priceCents,
+    currency: (r.currency ?? "CAD").toUpperCase(),
+    priceBasis: r.priceBasis === "per_booking" ? "per_booking" : "per_person",
+    depositCents: r.depositCents && r.depositCents > 0 ? r.depositCents : null,
+    seatsTotal: r.seatsTotal ?? null,
+  };
 }
 
 export interface TripStopView {
@@ -85,6 +106,7 @@ export const getCalendarTrips = unstable_cache(
       bookUrl: r.bookUrl,
       cancelledAt: iso(r.cancelledAt),
       text: texts.get(r.id) ?? {},
+      price: priceOf(r),
     }));
   },
   ["travel-calendar-trips"],
@@ -135,6 +157,7 @@ export function getTripForPage(pageSlug: string): Promise<TripView | null> {
         timezone: trip.timezone,
         coverImage: trip.coverImage,
         bookUrl: trip.bookUrl,
+        price: priceOf(trip),
         cancelledAt: iso(trip.cancelledAt),
         cancelReason: trip.cancelReason,
         accessFrom: iso(trip.accessFrom),
