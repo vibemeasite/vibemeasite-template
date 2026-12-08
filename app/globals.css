@@ -1945,4 +1945,5 @@ html.vms-stop-panel-open { overflow: hidden; }
   display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 800; text-decoration: none;
   background: var(--vms-trip-accent); color: var(--vms-trip-paper);
 }
+:where(.vms-tripbooked__note) { margin: -8px auto 20px; max-width: 420px; padding: 10px 14px; border-radius: 10px; background: var(--vms-trip-tint); font-size: 0.95rem; }
 :where(.vms-tripbooked__fine) { margin: 16px 0 0; color: var(--vms-trip-muted); font-size: 0.88rem; }

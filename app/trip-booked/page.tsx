@@ -25,6 +25,7 @@ interface Status {
   paid?: string | null;
   total?: string;
   isDeposit?: boolean;
+  startOpensAt?: string | null;
 }
 
 export default async function TripBookedPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -32,7 +33,8 @@ export default async function TripBookedPage({ searchParams }: { searchParams: P
   const settings = await getSiteSettings();
   const defaultLocale = settings.defaultLocale ?? "en";
   const available = (settings.availableLocales as string[] | null) ?? [];
-  const wanted = typeof sp.lang === "string" ? sp.lang : defaultLocale;
+  // "l", not "lang": middleware.ts 308s any ?lang= URL to a /{lang}/ path.
+  const wanted = typeof sp.l === "string" ? sp.l : defaultLocale;
   const locale = wanted === defaultLocale || available.includes(wanted) ? wanted : defaultLocale;
   const t = tripBookStrings(locale);
   const prefix = locale === defaultLocale ? "" : `/${locale}`;
@@ -59,7 +61,10 @@ export default async function TripBookedPage({ searchParams }: { searchParams: P
   const tripHref = s.tripPath ? `${prefix}${s.tripPath}` : `${prefix}/`;
   const fill = (x: string) => x.replace("{email}", s.email ?? "").replace("{trip}", s.tripTitle ?? "");
   const pending = s.ok && s.status === "awaiting_payment";
-  const nextPoll = `?booking=${booking ?? ""}&lang=${encodeURIComponent(locale)}&n=${poll + 1}`;
+  const nextPoll = `?booking=${booking ?? ""}&l=${encodeURIComponent(locale)}&n=${poll + 1}`;
+  const startOpens = s.startOpensAt
+    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(s.startOpensAt))
+    : null;
 
   return (
     <main className="vms-tripbooked" lang={locale}>
@@ -80,6 +85,7 @@ export default async function TripBookedPage({ searchParams }: { searchParams: P
             <ol className="vms-tripbooked__steps">
               {t.okSteps.map((step) => <li key={step}>{fill(step)}</li>)}
             </ol>
+            {startOpens && <p className="vms-tripbooked__note">{t.startOpens.replace("{date}", startOpens)}</p>}
             <a className="vms-tripbooked__cta" href={tripHref}>{t.openTrip}</a>
             <p className="vms-tripbooked__fine">{t.okReceipt}</p>
           </>

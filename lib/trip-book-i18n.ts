@@ -40,6 +40,7 @@ export interface TripBookStrings {
   okNext: string;
   okSteps: string[];
   okReceipt: string;
+  startOpens: string;
   paid: string;
   deposit: string;
   tripTotal: string;
@@ -95,6 +96,7 @@ const EN: TripBookStrings = {
     "Download the trip before you leave — it then works without internet.",
   ],
   okReceipt: "A receipt with these steps is on its way to your email.",
+  startOpens: "Start opens on {date} (a few days before the trip) — sign in then.",
   paid: "Paid",
   deposit: "Deposit paid",
   tripTotal: "Trip total",
@@ -152,6 +154,7 @@ const TABLE: Record<string, Partial<TripBookStrings>> = {
       "Завантажте поїздку до виїзду — далі вона працює без інтернету.",
     ],
     okReceipt: "Квитанцію з цими кроками надіслано на вашу пошту.",
+    startOpens: "Кнопка «Почати» стане доступною {date} (за кілька днів до поїздки) — тоді й увійдете.",
     paid: "Сплачено",
     deposit: "Сплачено завдаток",
     tripTotal: "Вартість поїздки",
@@ -206,6 +209,7 @@ const TABLE: Record<string, Partial<TripBookStrings>> = {
       "Скачайте поездку до отъезда — дальше она работает без интернета.",
     ],
     okReceipt: "Квитанция с этими шагами отправлена на вашу почту.",
+    startOpens: "Кнопка «Начать» станет доступна {date} (за несколько дней до поездки) — тогда и войдёте.",
     paid: "Оплачено",
     deposit: "Оплачен задаток",
     tripTotal: "Стоимость поездки",
@@ -260,6 +264,7 @@ const TABLE: Record<string, Partial<TripBookStrings>> = {
       "Téléchargez le voyage avant de partir : il fonctionne ensuite sans Internet.",
     ],
     okReceipt: "Un reçu avec ces étapes vous a été envoyé par courriel.",
+    startOpens: "Le bouton Commencer s'ouvre le {date} (quelques jours avant le voyage) — connectez-vous à ce moment-là.",
     paid: "Payé",
     deposit: "Acompte payé",
     tripTotal: "Total du voyage",
@@ -314,6 +319,7 @@ const TABLE: Record<string, Partial<TripBookStrings>> = {
       "Descarga el viaje antes de salir: después funciona sin internet.",
     ],
     okReceipt: "Te hemos enviado un recibo con estos pasos.",
+    startOpens: "El botón Empezar se abre el {date} (unos días antes del viaje); entra entonces.",
     paid: "Pagado",
     deposit: "Depósito pagado",
     tripTotal: "Total del viaje",
