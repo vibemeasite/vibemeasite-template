@@ -160,10 +160,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     locale !== settings.defaultLocale && rawLogoHref.startsWith("/") && !rawLogoHref.startsWith("//")
       ? `/${locale}${rawLogoHref === "/" ? "" : rawLogoHref}`
       : rawLogoHref;
-  const rawCta = settings.headerCta as { label?: unknown; url?: unknown; style?: unknown } | null;
+  const rawCta = settings.headerCta as { label?: unknown; url?: unknown; style?: unknown; labelTranslations?: unknown } | null;
+  // v73 — per-language CTA label (set_header_translations' header_cta_label),
+  // same shape as customLinks' labelTranslations; falls back to the default label.
+  const ctaTranslations =
+    rawCta && rawCta.labelTranslations && typeof rawCta.labelTranslations === "object"
+      ? (rawCta.labelTranslations as Record<string, unknown>)
+      : {};
+  const ctaLocalLabel = typeof ctaTranslations[locale] === "string" && ctaTranslations[locale] ? (ctaTranslations[locale] as string) : null;
   const headerCta =
     rawCta && typeof rawCta.label === "string" && typeof rawCta.url === "string" && isSafeHref(rawCta.url)
-      ? { label: rawCta.label, url: rawCta.url, style: (rawCta.style === "link" ? "link" : "button") as "link" | "button" }
+      ? { label: ctaLocalLabel ?? rawCta.label, url: rawCta.url, style: (rawCta.style === "link" ? "link" : "button") as "link" | "button" }
       : null;
 
   // Analytics/SEO integrations (set via vibemeasite-mcp's set_analytics) are
