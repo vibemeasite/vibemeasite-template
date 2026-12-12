@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 // platform side) and the visitor's IP (for rate limiting). Ownership is
 // proven by the code emailed to the owner, never by anything sent here.
 const STAGING_HELP_BASE = "https://mcp.vibemeasite.com/api/staging-help/";
-const ACTIONS = new Set(["status", "request-code", "verify-code"]);
+const ACTIONS = new Set(["status", "request-code", "verify-code", "plan-link"]);
 
 function siteHost(req: NextRequest): string {
   return (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(",")[0].trim();

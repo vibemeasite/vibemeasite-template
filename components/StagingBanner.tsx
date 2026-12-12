@@ -13,6 +13,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 // if it IS the owner's — the reply never says), and the request is sent
 // once that code is entered. Discount copy and deadline come from the
 // platform (/api/staging-help/status), so they change without a template bump.
+//
+// v74: "Keep this site" button. Same ownership rule as Get help: the visitor
+// types the owner's email and the platform emails that address a link to
+// choose a plan and pay (the reply never says whether it matched). The link
+// itself is never shown here, since anyone can open a preview.
 function formatRemaining(ms: number): string {
   if (ms <= 0) return "less than a minute";
   const days = Math.floor(ms / (24 * 60 * 60 * 1000));
@@ -49,6 +54,7 @@ export function StagingBanner({ expiresAt }: { expiresAt: string }) {
   const [remaining, setRemaining] = useState(() => target - Date.now());
   const [discount, setDiscount] = useState<Discount | null>(null);
   const [open, setOpen] = useState(false);
+  const [keepOpen, setKeepOpen] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setRemaining(target - Date.now()), 30_000);
@@ -67,7 +73,10 @@ export function StagingBanner({ expiresAt }: { expiresAt: string }) {
   return (
     <>
       <div className="staging-banner" role="status">
-        <span>This is a preview site — it will be removed in {formatRemaining(remaining)} unless claimed.</span>{" "}
+        <span>This is a free preview — it will be removed in {formatRemaining(remaining)}.</span>{" "}
+        <button type="button" className="staging-banner-btn staging-banner-btn-primary" onClick={() => setKeepOpen(true)}>
+          Keep this site
+        </button>{" "}
         {discount ? (
           <span className="staging-banner-offer">
             Contact us by {formatDeadline(discount.deadline)} to get {discount.text}.
@@ -80,7 +89,79 @@ export function StagingBanner({ expiresAt }: { expiresAt: string }) {
         </button>
       </div>
       {open ? <HelpDialog discount={discount} onClose={() => setOpen(false)} /> : null}
+      {keepOpen ? <KeepDialog onClose={() => setKeepOpen(false)} /> : null}
     </>
+  );
+}
+
+function KeepDialog({ onClose }: { onClose: () => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    firstField.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await post("plan-link", { email });
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.message ?? "Something went wrong. Please try again.");
+      return;
+    }
+    setSent(r.message ?? "Check your inbox for a link to choose a plan.");
+  }
+
+  return (
+    <div className="staging-help-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="staging-help-dialog" role="dialog" aria-modal="true" aria-labelledby="staging-keep-title">
+        <button type="button" className="staging-help-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+        <h2 id="staging-keep-title">Keep this site online</h2>
+        {sent ? (
+          <>
+            <p className="staging-help-lead">{sent}</p>
+            <button type="button" className="staging-help-submit" onClick={onClose}>
+              Close
+            </button>
+          </>
+        ) : (
+          <form onSubmit={send}>
+            <p className="staging-help-lead">
+              Choose monthly or yearly and pay securely on Stripe. The site becomes permanent as soon as the payment goes through.
+            </p>
+            <label>
+              Your account email
+              <input
+                ref={firstField}
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <p className="staging-help-hint">The email you used to create this site. We&rsquo;ll send the secure link there.</p>
+            {error ? <p className="staging-help-error" role="alert">{error}</p> : null}
+            <button type="submit" className="staging-help-submit" disabled={busy}>
+              {busy ? "Sending…" : "Email me the link"}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
   );
 }
 

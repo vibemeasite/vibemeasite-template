@@ -519,6 +519,9 @@ a { color: var(--color-primary, inherit); }
   cursor: pointer;
 }
 .staging-banner-btn:hover { background: #4d3a02; }
+/* v74: "Keep this site" — the main action, so it stands out from Get help. */
+.staging-banner-btn-primary { background: #1a7f37; color: #fff; }
+.staging-banner-btn-primary:hover { background: #116329; }
 .staging-help-overlay {
   position: fixed;
   inset: 0;
