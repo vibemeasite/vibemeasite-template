@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache } from "./tcache";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../db/index";
 import { places, placeTranslations, trips, tripTranslations, tripStops, placeAudio, tripPosts } from "../db/schema";

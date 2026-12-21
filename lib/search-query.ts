@@ -1,5 +1,6 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache } from "./tcache";
 import { neon } from "@neondatabase/serverless";
+import { isMultiTenant } from "./tenant";
 import { buildSearchSql, localizeUrl, snippetToHtml, SEARCH_PER_PAGE, type SearchRow } from "./search-sql";
 
 // Site search (v67, Pro plan). The search tables are created ON DEMAND by
@@ -11,7 +12,9 @@ import { buildSearchSql, localizeUrl, snippetToHtml, SEARCH_PER_PAGE, type Searc
 // Visitor searches read only this site's own Postgres (pre-built documents);
 // nothing here fetches block JSON from the CDN.
 
-const client = neon(process.env.POSTGRES_URL!);
+// Multi-tenant mode (v75): search is not offered on shared gift pages, so
+// there is no client and both reads below report "search is off".
+const client = isMultiTenant() ? null : neon(process.env.POSTGRES_URL!);
 
 export interface SearchConfig {
   enabled: boolean;
@@ -23,6 +26,7 @@ export interface SearchConfig {
 // header icon, labels); the 5-minute fallback covers a missed revalidate.
 export const getSearchConfig = unstable_cache(
   async (): Promise<SearchConfig | null> => {
+    if (!client) return null;
     try {
       const rows = (await client.query(`select enabled, header_icon, labels from site_search_config where id = 1`)) as Array<{
         enabled: boolean;
@@ -61,6 +65,7 @@ export interface SearchResponse {
 // q must already be normalizeQuery()'d and non-empty; lang one of the
 // site's languages. One round trip.
 export async function runSearch(q: string, lang: string, page: number, defaultLocale: string): Promise<SearchResponse> {
+  if (!client) return emptyResponse(q, lang);
   const { text, values } = buildSearchSql({ q, lang, page });
   const rows = (await client.query(text, values)) as SearchRow[];
   const total = rows[0]?.total ?? 0;

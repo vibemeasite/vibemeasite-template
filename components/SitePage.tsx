@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getPageBySlug, getSiteSettings } from "../lib/queries";
 import { getContainerContent, type CellpyBlockContent } from "../lib/cellpy-block";
+import { cellpyAccountSlug } from "../lib/tenant";
 import { getCurrentLocale } from "../lib/locale";
 import type { SearchParamsRecord } from "../lib/entries-query";
 import { CellpyBlock } from "./CellpyBlock";
@@ -8,7 +9,6 @@ import { CellpyBlock } from "./CellpyBlock";
 // Set on the Vercel project at provisioning time (US-VMAS-DEPLOY-04) —
 // each site's own Cellpy service-account slug, needed to build its
 // container CDN URLs.
-const ACCOUNT_SLUG = process.env.CELLPY_ACCOUNT_SLUG!;
 
 // Set by connect_recaptcha (vibemeasite-mcp) for sites that opt in — both
 // unset (the default) means no reCAPTCHA, forms.js behaves exactly as
@@ -39,10 +39,11 @@ async function loadBlocks(
   containers: Array<{ cellpyContainerSlug: string }>,
   locale: string
 ): Promise<LoadedBlock[]> {
+  const accountSlug = await cellpyAccountSlug();
   return Promise.all(
     containers.map(async (c) => ({
       slug: c.cellpyContainerSlug,
-      content: await getContainerContent(ACCOUNT_SLUG, c.cellpyContainerSlug, locale),
+      content: await getContainerContent(accountSlug, c.cellpyContainerSlug, locale),
     }))
   );
 }

@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache } from "./tcache";
 
 const CELLPY_CDN_BASE = process.env.CELLPY_CDN_BASE_URL ?? "https://cdn.cellpy.com";
 

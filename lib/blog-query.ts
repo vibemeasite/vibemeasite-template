@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache } from "./tcache";
 import { asc, like } from "drizzle-orm";
 import { db } from "../db/index";
 import { pages, blogCategories, blogTags } from "../db/schema";

@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache } from "./tcache";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index";
 import { pages, menuItems, containers, siteSettings, floatingWidgets, entities, entries, sideMenuItems } from "../db/schema";

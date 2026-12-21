@@ -1,11 +1,11 @@
 import { getFloatingWidgets } from "../lib/queries";
 import { getContainerContent, type CellpyBlockContent } from "../lib/cellpy-block";
+import { cellpyAccountSlug } from "../lib/tenant";
 import { CellpyBlock } from "./CellpyBlock";
 import { recaptchaScriptAttrs } from "./SitePage";
 
 // Set on the Vercel project at provisioning time (US-VMAS-DEPLOY-04), same
 // as SitePage.tsx/app/layout.tsx's own copy of this constant.
-const ACCOUNT_SLUG = process.env.CELLPY_ACCOUNT_SLUG!;
 const COOKIE_BANNER_CONTAINER_SLUG = "cookie-banner";
 
 type Position = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "mid-right" | "mid-left" | "bottom-center";
@@ -48,13 +48,14 @@ export async function FloatingWidgets({
   cookieBannerContent: CellpyBlockContent | null;
 }) {
   const rows = (await getFloatingWidgets()) as FloatingWidgetRow[];
+  const accountSlug = await cellpyAccountSlug();
 
   const triggerContents = await Promise.all(
-    rows.map((w) => getContainerContent(ACCOUNT_SLUG, w.cellpyContainerSlug, locale))
+    rows.map((w) => getContainerContent(accountSlug, w.cellpyContainerSlug, locale))
   );
   const popupWidgets = rows.filter((w) => w.mode === "popup" && w.popupTargetContainerSlug);
   const popupContents = await Promise.all(
-    popupWidgets.map((w) => getContainerContent(ACCOUNT_SLUG, w.popupTargetContainerSlug!, locale))
+    popupWidgets.map((w) => getContainerContent(accountSlug, w.popupTargetContainerSlug!, locale))
   );
   const popupContentBySlug = new Map(popupWidgets.map((w, i) => [w.id, popupContents[i]]));
 

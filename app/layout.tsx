@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cookies, headers } from "next/headers";
 import { getMenu, getSiteSettings, getSideMenuItems, getEntityByMountPage, getEntityMountPageBySlug, type MenuNode } from "../lib/queries";
 import { getContainerContent } from "../lib/cellpy-block";
+import { cellpyAccountSlug, isMultiTenant, tenantOrNull } from "../lib/tenant";
 import { findDisallowedCssImport, joinCssWithImportsFirst } from "../lib/css-imports";
 import { getCurrentLocale, resolveTranslation, isRtlLocale } from "../lib/locale";
 import { CellpyBlock } from "../components/CellpyBlock";
@@ -22,12 +23,21 @@ import "./globals.css";
 // `template` here is what makes app/[slug]/page.tsx's own generateMetadata
 // (just `{ title: page.title }`) come out as "{page title} | {siteName}"
 // without that route needing to know the site name itself.
+// Multi-tenant mode (v75): a Host with no site behind it gets a plain
+// "not set up" page instead of an error.
+async function unknownTenant(): Promise<boolean> {
+  return isMultiTenant() && !(await tenantOrNull());
+}
+
 export async function generateMetadata(): Promise<Metadata> {
+  if (await unknownTenant()) return { title: "Page not set up", robots: { index: false, follow: false } };
+  // Shared-host pages are noindex until the tenant turns indexing on.
+  const robots: Metadata["robots"] = isMultiTenant() && !(await tenantOrNull())?.indexable ? { index: false, follow: true } : undefined;
   const settings = await getSiteSettings();
-  if (!settings.siteName) return { title: "Site" };
+  if (!settings.siteName) return { title: "Site", ...(robots && { robots }) };
 
   const defaultTitle = settings.tagline ? `${settings.siteName} — ${settings.tagline}` : settings.siteName;
-  return { title: { default: defaultTitle, template: `%s | ${settings.siteName}` } };
+  return { title: { default: defaultTitle, template: `%s | ${settings.siteName}` }, ...(robots && { robots }) };
 }
 
 // Same fixed slug on every site — not tied to any page, so it never goes
@@ -44,7 +54,6 @@ const FOOTER_CONTAINER_SLUG = "site-footer";
 // customization the footer/booking widget already have, instead of
 // hand-rolling both. Only rendered when cookie_banner_enabled (see below).
 const COOKIE_BANNER_CONTAINER_SLUG = "cookie-banner";
-const ACCOUNT_SLUG = process.env.CELLPY_ACCOUNT_SLUG!;
 
 interface CustomLink {
   label: string;
@@ -104,10 +113,20 @@ function isSafeHref(href: string): boolean {
 const CONSENT_COOKIE = "cellpy_consent";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  if (await unknownTenant()) {
+    return (
+      <html lang="en">
+        <body style={{ fontFamily: "system-ui, sans-serif", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0, color: "#333" }}>
+          <p>This gift card page isn&apos;t set up.</p>
+        </body>
+      </html>
+    );
+  }
   const [menu, settings] = await Promise.all([getMenu(), getSiteSettings()]);
   const availableLocales = (settings.availableLocales as string[] | null) ?? [];
   const locale = await getCurrentLocale(settings.defaultLocale, availableLocales);
-  const footerContent = await getContainerContent(ACCOUNT_SLUG, FOOTER_CONTAINER_SLUG, locale);
+  const accountSlug = await cellpyAccountSlug();
+  const footerContent = await getContainerContent(accountSlug, FOOTER_CONTAINER_SLUG, locale);
   const isSideNav = settings.navPosition === "side";
   const isOnePage = settings.layoutMode === "one-page";
   const langSwitcherStyle = (settings.langSwitcherStyle as "buttons" | "select" | null) ?? "buttons";
@@ -197,7 +216,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const gtmId = analyticsAllowed ? settings.gtmId : null;
   const metaPixelId = analyticsAllowed ? settings.metaPixelId : null;
   const cookieBannerContent = cookieBannerEnabled
-    ? await getContainerContent(ACCOUNT_SLUG, COOKIE_BANNER_CONTAINER_SLUG, locale)
+    ? await getContainerContent(accountSlug, COOKIE_BANNER_CONTAINER_SLUG, locale)
     : null;
 
   // Audit fix M2 — RTL languages (ar/he/fa/…) need dir="rtl" on <html>,
