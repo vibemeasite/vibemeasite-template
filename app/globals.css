@@ -171,6 +171,20 @@ a { color: var(--color-primary, inherit); }
 .layout-top .nav-extras { display: flex; gap: 16px; margin-left: auto; }
 .layout-top .nav-extras a { color: var(--color-primary, #1a5f4a); }
 
+/* v75 — button-style language switcher: a small gap and a thin divider
+   between codes (was "ENFR" with nothing between). :where() keeps this at
+   zero specificity, so a site's own header_css switcher rules still win. */
+:where(.nav-lang-switcher) > :where(a) { padding: 0 4px; text-decoration: none; }
+:where(.nav-lang-switcher) > :where(a + a) { margin-left: 4px; }
+:where(.nav-lang-switcher) > :where(a + a)::before {
+  content: "|";
+  display: inline-block;
+  margin-right: 8px;
+  color: color-mix(in srgb, currentColor 35%, transparent);
+  font-weight: 400;
+}
+:where(.nav-lang-switcher) > :where(a[aria-current="true"]) { font-weight: 700; }
+
 /* Multi-level header menu — a menu item with children (.has-children)
    renders its own label (a link if it has a page, a plain non-clickable
    .nav-label if it's a category header) plus a .submenu of nested items,
