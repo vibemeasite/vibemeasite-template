@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { getMenu, getSiteSettings, getSideMenuItems, getEntityByMountPage, getEntityMountPageBySlug, type MenuNode } from "../lib/queries";
 import { getContainerContent } from "../lib/cellpy-block";
 import { cellpyAccountSlug, isMultiTenant, tenantOrNull } from "../lib/tenant";
+import VibeclientBadge from "../components/VibeclientBadge";
 import { findDisallowedCssImport, joinCssWithImportsFirst } from "../lib/css-imports";
 import { getCurrentLocale, resolveTranslation, isRtlLocale } from "../lib/locale";
 import { CellpyBlock } from "../components/CellpyBlock";
@@ -126,6 +127,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const availableLocales = (settings.availableLocales as string[] | null) ?? [];
   const locale = await getCurrentLocale(settings.defaultLocale, availableLocales);
   const accountSlug = await cellpyAccountSlug();
+  const tenant = isMultiTenant() ? await tenantOrNull() : null;
   const footerContent = await getContainerContent(accountSlug, FOOTER_CONTAINER_SLUG, locale);
   const isSideNav = settings.navPosition === "side";
   const isOnePage = settings.layoutMode === "one-page";
@@ -438,6 +440,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </div>
         </div>
         <CellpyBlock containerSlug={FOOTER_CONTAINER_SLUG} content={footerContent} />
+        {tenant?.showBadge ? <VibeclientBadge locale={locale} badgeRef={tenant.badgeRef} /> : null}
         {/* Only the "select" presentation needs JS — "buttons" is plain
             <a href> links (see MobileNav.tsx). Present on every page (this
             is the root layout), same reasoning as MobileNav.tsx's own

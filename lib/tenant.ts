@@ -17,6 +17,10 @@ export interface Tenant {
   databaseUrl: string;
   cellpyAccountSlug: string;
   indexable: boolean;
+  /** Free plan: show the "Made with VibeClient" link (FREE-12). */
+  showBadge: boolean;
+  /** Tenant's subdomain slug, the badge link's ref. */
+  badgeRef: string;
 }
 
 export class TenantNotFoundError extends Error {
@@ -70,7 +74,7 @@ export async function lookupTenant(host: string): Promise<Tenant | null> {
   if (res.ok) {
     const j = (await res.json()) as Partial<Tenant>;
     if (j.id && j.databaseUrl && j.cellpyAccountSlug) {
-      tenant = { id: j.id, databaseUrl: j.databaseUrl, cellpyAccountSlug: j.cellpyAccountSlug, indexable: j.indexable === true };
+      tenant = { id: j.id, databaseUrl: j.databaseUrl, cellpyAccountSlug: j.cellpyAccountSlug, indexable: j.indexable === true, showBadge: j.showBadge === true, badgeRef: typeof j.badgeRef === "string" ? j.badgeRef : "" };
     }
   } else if (res.status !== 404) {
     // Lookup outage: don't cache, so the next request retries.
