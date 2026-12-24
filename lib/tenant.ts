@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
+import { parseVisibility, type Visibility } from "./visibility";
 
 // Multi-tenant mode (template v75, VibeClient shared gift-page host). One
 // Vercel project ("vibeclient-pages") serves many sites by Host. Each tenant
@@ -21,6 +22,10 @@ export interface Tenant {
   showBadge: boolean;
   /** Tenant's subdomain slug, the badge link's ref. */
   badgeRef: string;
+  /** v76: what the free plan may serve; null = everything (lib/visibility.ts). */
+  visible: Visibility | null;
+  /** v76: a closed page sends every visitor here (the hosted balance page). */
+  redirectTo: string | null;
 }
 
 export class TenantNotFoundError extends Error {
@@ -72,9 +77,11 @@ export async function lookupTenant(host: string): Promise<Tenant | null> {
   });
   let tenant: Tenant | null = null;
   if (res.ok) {
-    const j = (await res.json()) as Partial<Tenant>;
+    const j = (await res.json()) as Partial<Tenant> & { visible?: unknown };
     if (j.id && j.databaseUrl && j.cellpyAccountSlug) {
-      tenant = { id: j.id, databaseUrl: j.databaseUrl, cellpyAccountSlug: j.cellpyAccountSlug, indexable: j.indexable === true, showBadge: j.showBadge === true, badgeRef: typeof j.badgeRef === "string" ? j.badgeRef : "" };
+      tenant = { id: j.id, databaseUrl: j.databaseUrl, cellpyAccountSlug: j.cellpyAccountSlug, indexable: j.indexable === true, showBadge: j.showBadge === true, badgeRef: typeof j.badgeRef === "string" ? j.badgeRef : "",
+        visible: parseVisibility(j.visible),
+        redirectTo: typeof j.redirectTo === "string" && /^https:\/\//.test(j.redirectTo) ? j.redirectTo : null };
     }
   } else if (res.status !== 404) {
     // Lookup outage: don't cache, so the next request retries.
@@ -90,6 +97,12 @@ export async function tenantOrNull(): Promise<Tenant | null> {
   if (pinned) return pinned;
   const h = await headers();
   return lookupTenant(normalizeHost(h.get("x-forwarded-host") ?? h.get("host")));
+}
+
+/** The current tenant's free-plan visibility; null off the shared host. */
+export async function visibility(): Promise<Visibility | null> {
+  if (!isMultiTenant()) return null;
+  return (await tenantOrNull())?.visible ?? null;
 }
 
 export async function currentTenant(): Promise<Tenant> {

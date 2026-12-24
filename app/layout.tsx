@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { cookies, headers } from "next/headers";
@@ -128,6 +129,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = await getCurrentLocale(settings.defaultLocale, availableLocales);
   const accountSlug = await cellpyAccountSlug();
   const tenant = isMultiTenant() ? await tenantOrNull() : null;
+  // v76: a closed VibeClient page sends visitors to its balance page, where
+  // issued cards still work. Temporary: resubscribing reopens it.
+  if (tenant?.redirectTo) redirect(tenant.redirectTo);
   const footerContent = await getContainerContent(accountSlug, FOOTER_CONTAINER_SLUG, locale);
   const isSideNav = settings.navPosition === "side";
   const isOnePage = settings.layoutMode === "one-page";

@@ -6,6 +6,8 @@ import {
   buildEntriesWhere, resolveOrderBy, type EntityLite, type EntityFieldLite,
 } from "./entries-query";
 import { DEFAULT_BLOG_STYLE_CONFIG } from "./blog-render";
+import { visibility } from "./tenant";
+import { filterContainers, filterLocales, filterMenu, filterPages, pageVisible } from "./visibility";
 
 // Tag-based revalidation (US-VMAS-MUTATE-01) only works for cached
 // functions wrapped in unstable_cache (or fetch() calls with { next: { tags } }
@@ -47,7 +49,7 @@ function buildMenuTree(rows: Array<Omit<MenuNode, "children"> & { parentId: stri
 // resolving it per-locale doesn't need its own cache entry per language;
 // callers (app/layout.tsx) resolve it via resolveTranslation() after the
 // single cached fetch, the same way customLinks labels are resolved.
-export const getMenu = unstable_cache(
+const getMenuCached = unstable_cache(
   async (): Promise<MenuNode[]> => {
     const rows = await db
       .select({
@@ -63,7 +65,7 @@ export const getMenu = unstable_cache(
   { tags: ["menu"] }
 );
 
-export const getSiteSettings = unstable_cache(
+const getSiteSettingsCached = unstable_cache(
   async () => {
     const rows = await db.select().from(siteSettings).limit(1);
     return (
@@ -164,7 +166,7 @@ export interface ScrollPageSection {
 // as anchor-scrollable sections on "/" instead of separate routes. Pages
 // with no menu item still render (sorted after menu'd ones, by slug) since
 // they're still part of the site, just unreachable from the nav.
-export const getScrollPages = unstable_cache(
+const getScrollPagesCached = unstable_cache(
   async () => {
     const rows = await db
       .select({ id: pages.id, slug: pages.slug, title: pages.title, order: menuItems.order })
@@ -203,7 +205,7 @@ export const getScrollPages = unstable_cache(
 // the sitemap and the search index entirely, see lib/seo.ts). No <lastmod>
 // data: pages has no created/updated timestamp column, out of scope for
 // this pass.
-export const getAllPages = unstable_cache(
+const getAllPagesCached = unstable_cache(
   async () => {
     return db.select({ slug: pages.slug, inScroll: pages.inScroll, seoMeta: pages.seoMeta }).from(pages);
   },
@@ -228,7 +230,38 @@ export const getFloatingWidgets = unstable_cache(
   { tags: ["floating-widgets"] }
 );
 
-export function getPageBySlug(slug: string) {
+// v76: the wrappers below apply the free plan's visibility (lib/visibility.ts)
+// OUTSIDE the cache, so a downgrade or resubscribe takes effect as soon as the
+// tenant lookup changes, with no revalidation.
+export async function getMenu(): Promise<MenuNode[]> {
+  return filterMenu(await visibility(), await getMenuCached());
+}
+
+export async function getSiteSettings() {
+  const [s, v] = await Promise.all([getSiteSettingsCached(), visibility()]);
+  if (!v) return s;
+  return { ...s, availableLocales: filterLocales(v, (s.availableLocales as string[] | null) ?? [], s.defaultLocale ?? "en") };
+}
+
+export async function getScrollPages(): Promise<ScrollPageSection[]> {
+  const v = await visibility();
+  const sections = await getScrollPagesCached();
+  if (!v) return sections;
+  return filterPages(v, sections).map((s) => ({ ...s, containers: filterContainers(v, s.containers) }));
+}
+
+export async function getAllPages() {
+  return filterPages(await visibility(), await getAllPagesCached());
+}
+
+export async function getPageBySlug(slug: string) {
+  const v = await visibility();
+  if (!pageVisible(v, slug)) return null;
+  const hit = await getPageBySlugCached(slug);
+  return hit && v ? { ...hit, containers: filterContainers(v, hit.containers) } : hit;
+}
+
+function getPageBySlugCached(slug: string) {
   return unstable_cache(
     async () => {
       const [page] = await db.select().from(pages).where(eq(pages.slug, slug)).limit(1);
