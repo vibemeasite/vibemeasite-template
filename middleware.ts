@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { lookupTenant, normalizeHost } from "./lib/tenant-lookup";
 
 // Phase 24 (Cellpy platform) — Multi-language Blocks. Layouts
 // (app/layout.tsx) can't read searchParams — only params/headers — so this
@@ -31,7 +32,18 @@ const LANG_TAG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 // site's actual language list before it means anything.
 const LOCALE_SEG_RE = /^[a-z]{2,3}(-[a-z0-9]{2,4})?$/i;
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
+  // v77 (VibeClient STEP 16): on the shared gift-page host, a tenant with an
+  // active custom domain is served only there; its {slug}.vibeclient.com
+  // address 301s every path to it. /api is excluded below, so revalidation
+  // and widget calls are never redirected. A lookup failure serves the page.
+  if (process.env.MULTI_TENANT === "1") {
+    const host = normalizeHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
+    const tenant = await lookupTenant(host).catch(() => null);
+    if (tenant?.canonicalHost && tenant.canonicalHost !== host) {
+      return NextResponse.redirect(new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${tenant.canonicalHost}`), 301);
+    }
+  }
   const { pathname } = req.nextUrl;
   const segments = pathname.split("/").filter(Boolean);
   const firstSeg = segments[0] ?? "";

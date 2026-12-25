@@ -1,6 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
-import { parseVisibility, type Visibility } from "./visibility";
+import { lookupTenant, normalizeHost, type Tenant } from "./tenant-lookup";
+import type { Visibility } from "./visibility";
+
+export { lookupTenant, normalizeHost, type Tenant };
 
 // Multi-tenant mode (template v75, VibeClient shared gift-page host). One
 // Vercel project ("vibeclient-pages") serves many sites by Host. Each tenant
@@ -12,21 +15,6 @@ import { parseVisibility, type Visibility } from "./visibility";
 // nothing else here is called, so a per-site deployment behaves exactly as
 // before.
 
-export interface Tenant {
-  /** draft site id — also the cache-tag namespace. */
-  id: string;
-  databaseUrl: string;
-  cellpyAccountSlug: string;
-  indexable: boolean;
-  /** Free plan: show the "Made with VibeClient" link (FREE-12). */
-  showBadge: boolean;
-  /** Tenant's subdomain slug, the badge link's ref. */
-  badgeRef: string;
-  /** v76: what the free plan may serve; null = everything (lib/visibility.ts). */
-  visible: Visibility | null;
-  /** v76: a closed page sends every visitor here (the hosted balance page). */
-  redirectTo: string | null;
-}
 
 export class TenantNotFoundError extends Error {
   constructor(host: string) {
@@ -53,43 +41,6 @@ export function tenantTag(tenantId: string, tag: string): string {
   return `t:${tenantId}:${tag}`;
 }
 
-export function normalizeHost(raw: string | null | undefined): string {
-  return (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
-}
-
-const TTL_MS = 60_000;
-const memo = new Map<string, { at: number; tenant: Tenant | null }>();
-
-/** Host → tenant via vibemeasite-mcp's internal lookup, cached 60 s per
- * server instance (a new tenant or domain is live within a minute). */
-export async function lookupTenant(host: string): Promise<Tenant | null> {
-  if (!host) return null;
-  const hit = memo.get(host);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.tenant;
-
-  const base = process.env.SHARED_HOST_LOOKUP_URL;
-  const secret = process.env.SHARED_HOST_LOOKUP_SECRET;
-  if (!base || !secret) throw new Error("SHARED_HOST_LOOKUP_URL / SHARED_HOST_LOOKUP_SECRET are not set");
-
-  const res = await fetch(`${base}?host=${encodeURIComponent(host)}`, {
-    headers: { Authorization: `Bearer ${secret}` },
-    cache: "no-store",
-  });
-  let tenant: Tenant | null = null;
-  if (res.ok) {
-    const j = (await res.json()) as Partial<Tenant> & { visible?: unknown };
-    if (j.id && j.databaseUrl && j.cellpyAccountSlug) {
-      tenant = { id: j.id, databaseUrl: j.databaseUrl, cellpyAccountSlug: j.cellpyAccountSlug, indexable: j.indexable === true, showBadge: j.showBadge === true, badgeRef: typeof j.badgeRef === "string" ? j.badgeRef : "",
-        visible: parseVisibility(j.visible),
-        redirectTo: typeof j.redirectTo === "string" && /^https:\/\//.test(j.redirectTo) ? j.redirectTo : null };
-    }
-  } else if (res.status !== 404) {
-    // Lookup outage: don't cache, so the next request retries.
-    throw new Error(`tenant lookup failed (${res.status})`);
-  }
-  memo.set(host, { at: Date.now(), tenant });
-  return tenant;
-}
 
 /** The current request's tenant, or null when the Host isn't set up. */
 export async function tenantOrNull(): Promise<Tenant | null> {
